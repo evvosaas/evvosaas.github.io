@@ -88,7 +88,10 @@ async function carregarParceirosAc() {
         : c.status === 'pago'
           ? (c.status_repasse === 'pago'
               ? `<button class="icon-btn" title="Desfazer repasse (marcar como pendente de novo)" onclick="desfazerRepasseAc(${c.id})">↩</button>`
-              : `<button class="icon-btn" title="Marcar repasse ao parceiro como pago" onclick="abrirRepasseAc(${c.id})">💸</button>`)
+              : `<button class="icon-btn" title="Marcar repasse ao parceiro como pago" onclick="abrirRepasseAc(${c.id})">💸</button>`
+                + (c.origem === 'manual'
+                    ? ` <button class="icon-btn del" title="Estornar lançamento (duplicado/errado)" onclick="abrirEstornoAc(${c.id})">⤺</button>`
+                    : ''))
           : '';
       return `<tr>
         <td>${fmt(c.data_cobranca)}</td>
@@ -214,7 +217,25 @@ async function abrirCobrancaAvulsaAc() {
   openModal('m-cobranca-avulsa');
 }
 
+/* V5.97: trava contra duplo clique — impede dois lançamentos iguais ao clicar 2x em "Salvar" */
+let acCaSalvando = false;
 async function salvarCobrancaAvulsaAc() {
+  if (acCaSalvando) return;
+  acCaSalvando = true;
+  const btn = document.getElementById('ac-ca-btn-salvar');
+  if (btn) btn.disabled = true;
+  try {
+    await salvarCobrancaAvulsaAcInterno();
+  } finally {
+    acCaSalvando = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = acCaOrigemAtual === 'asaas' ? 'Gerar cobrança no Asaas' : 'Salvar';
+    }
+  }
+}
+
+async function salvarCobrancaAvulsaAcInterno() {
   const aluno_id = Number(document.getElementById('ac-ca-aluno').value);
   const parceiro_externo_id = Number(document.getElementById('ac-ca-parceiro').value);
   const descricao = document.getElementById('ac-ca-desc').value.trim();
@@ -231,6 +252,24 @@ async function salvarCobrancaAvulsaAc() {
 
   /* ---------- Origem: registro manual (já recebido) ---------- */
   if (acCaOrigemAtual === 'manual') {
+    /* V5.97: aviso se já existe lançamento idêntico feito há poucos minutos */
+    try {
+      const desde = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const { data: recentes } = await db.from('cobrancas_avulsas')
+        .select('id')
+        .eq('aluno_id', aluno_id)
+        .eq('parceiro_externo_id', parceiro_externo_id)
+        .eq('valor_total', valor_total)
+        .eq('data_cobranca', data_cobranca)
+        .neq('status', 'cancelado')
+        .gte('created_at', desde)
+        .limit(1);
+      if (recentes && recentes.length &&
+          !confirm('Já existe um lançamento idêntico (mesmo aluno, parceiro, valor e data) feito há poucos minutos.\n\nSalvar mesmo assim?')) {
+        return;
+      }
+    } catch (_) { /* se a checagem falhar, segue o fluxo normal */ }
+
     const { error } = await db.from('cobrancas_avulsas').insert({
       academia_id: MEU_ACADEMIA_ID,
       aluno_id,
@@ -368,6 +407,48 @@ async function cancelarCobrancaAc(id) {
   }
   toast(data.msg || 'Cobrança cancelada ✓');
   carregarParceirosAc();
+}
+
+/* ---------------- ESTORNAR LANÇAMENTO MANUAL (V5.97) ---------------- */
+let acEsSelId = null;
+function abrirEstornoAc(id) {
+  const c = AC_COB_LIST.find(x => x.id === id);
+  if (!c) return;
+  if (c.origem !== 'manual' || c.status !== 'pago') { toast('Só é possível estornar lançamentos manuais já pagos.'); return; }
+  if (c.status_repasse === 'pago') { toast('Este lançamento já tem repasse pago. Desfaça o repasse (↩) antes de estornar.'); return; }
+  acEsSelId = id;
+  document.getElementById('ac-es-resumo').textContent =
+    `${c.alunos?.nome || '—'} · ${c.descricao} · ${brl(c.valor_total)} · Parceiro: ${c.parceiros_externos?.nome || '—'} (${brl(c.valor_parceiro)})`;
+  document.getElementById('ac-es-motivo').value = 'Lançamento duplicado';
+  openModal('m-estorno-ca');
+}
+
+async function confirmarEstornoAc() {
+  const c = AC_COB_LIST.find(x => x.id === acEsSelId);
+  if (!c) return;
+  const btn = document.getElementById('ac-es-btn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    /* travas no próprio UPDATE: só estorna se continuar manual, pago e sem repasse pago */
+    const { data, error } = await db.from('cobrancas_avulsas').update({
+      status: 'cancelado',
+      motivo_cancelamento: document.getElementById('ac-es-motivo').value,
+      cancelado_em: new Date().toISOString(),
+    }).eq('id', acEsSelId)
+      .eq('origem', 'manual')
+      .eq('status', 'pago')
+      .eq('status_repasse', 'pendente')
+      .select('id');
+
+    if (error) { toast('Não estornou: ' + error.message); return; }
+    if (!data || !data.length) { toast('Nada foi alterado: o lançamento mudou de situação. Atualize a tela.'); carregarParceirosAc(); closeModal('m-estorno-ca'); return; }
+    closeModal('m-estorno-ca');
+    toast('Lançamento estornado ✓');
+    carregarParceirosAc();
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 /* ---------------- REPASSE AO PARCEIRO (Fase 5) ---------------- */

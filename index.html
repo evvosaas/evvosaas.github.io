@@ -59,7 +59,7 @@
   </nav>
   <button class="btn-sair" onclick="sair()">⎋ <span>Sair</span></button>
   <button class="btn-instalar-pwa" onclick="instalarPwaEvvo()" style="display:none;width:calc(100% - 24px);margin:0 12px 10px;padding:8px;border-radius:8px;border:1px solid #333;background:transparent;color:#fff;font-weight:700;font-size:11.5px;cursor:pointer">📲 Instalar app</button>
-  <div class="side-foot">Evvo · v5.96<br>Desenvolvido por <b>Jhony Beraldo</b></div>
+  <div class="side-foot">Evvo · v5.97<br>Desenvolvido por <b>Jhony Beraldo</b></div>
 </aside>
 
 <main>
@@ -255,7 +255,7 @@
   </nav>
   <button class="btn-sair" onclick="sair()">⎋ <span>Sair</span></button>
   <button class="btn-instalar-pwa" onclick="instalarPwaEvvo()" style="display:none;width:calc(100% - 24px);margin:0 12px 10px;padding:8px;border-radius:8px;border:1px solid #333;background:transparent;color:#fff;font-weight:700;font-size:11.5px;cursor:pointer">📲 Instalar app</button>
-  <div class="side-foot">Evvo · v5.96<br>Desenvolvido por <b>Jhony Beraldo</b></div>
+  <div class="side-foot">Evvo · v5.97<br>Desenvolvido por <b>Jhony Beraldo</b></div>
 </aside>
 
 <main>
@@ -781,6 +781,27 @@
     <div class="modal-foot">
       <div class="hint">Marca que o valor já foi entregue ao parceiro externo — não gera nenhuma cobrança nem movimenta o Asaas.</div>
       <button class="btn btn-primary" onclick="salvarRepasseAc()">Confirmar repasse</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL ESTORNAR LANÇAMENTO MANUAL (cobrança avulsa) ================= -->
+<div class="overlay" id="m-estorno-ca">
+  <div class="modal">
+    <div class="modal-head"><div class="titulo">Estornar lançamento</div><button class="close" onclick="closeModal('m-estorno-ca')">✕</button></div>
+    <div class="form-grid">
+      <div class="full"><label>Lançamento</label><div id="ac-es-resumo" style="font-size:13px;line-height:1.5"></div></div>
+      <div class="full"><label>Motivo</label>
+        <select id="ac-es-motivo">
+          <option>Lançamento duplicado</option>
+          <option>Valor errado</option>
+          <option>Lançado por engano</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <div class="hint">O lançamento sai do Dashboard, Relatórios, Participação e do saldo do parceiro. O registro fica no histórico como "Cancelado". Vale apenas para lançamentos manuais.</div>
+      <button class="btn btn-primary" id="ac-es-btn" onclick="confirmarEstornoAc()">Estornar</button>
     </div>
   </div>
 </div>
